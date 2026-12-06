@@ -1,0 +1,162 @@
+{
+  "_as-number-D2484OOE.js": {
+    "file": "assets/as-number-D2484OOE.js",
+    "name": "as-number",
+    "imports": [
+      "_catalog-BVgv5uAp.js"
+    ]
+  },
+  "_catalog-BVgv5uAp.js": {
+    "file": "assets/catalog-BVgv5uAp.js",
+    "name": "catalog",
+    "imports": [
+      "resources/js/app.jsx"
+    ],
+    "dynamicImports": [
+      "node_modules/framer-motion/dist/es/motion/features/layout-fetched.mjs",
+      "node_modules/framer-motion/dist/es/motion/features/drag-measure.mjs"
+    ]
+  },
+  "_fonts-ccRDGGsg.css": {
+    "file": "assets/fonts-ccRDGGsg.css",
+    "src": "_fonts-ccRDGGsg.css"
+  },
+  "_fredoka-500-normal-B0JifZgm.woff2": {
+    "file": "assets/fredoka-500-normal-B0JifZgm.woff2",
+    "src": "_fredoka-500-normal-B0JifZgm.woff2"
+  },
+  "_fredoka-500-normal-BL692wg7.woff": {
+    "file": "assets/fredoka-500-normal-BL692wg7.woff",
+    "src": "_fredoka-500-normal-BL692wg7.woff"
+  },
+  "_fredoka-600-normal-C4zohCW5.woff2": {
+    "file": "assets/fredoka-600-normal-C4zohCW5.woff2",
+    "src": "_fredoka-600-normal-C4zohCW5.woff2"
+  },
+  "_fredoka-600-normal-CcrEjrB4.woff": {
+    "file": "assets/fredoka-600-normal-CcrEjrB4.woff",
+    "src": "_fredoka-600-normal-CcrEjrB4.woff"
+  },
+  "_fredoka-700-normal-BOIZVyIN.woff2": {
+    "file": "assets/fredoka-700-normal-BOIZVyIN.woff2",
+    "src": "_fredoka-700-normal-BOIZVyIN.woff2"
+  },
+  "_fredoka-700-normal-C8FeHd3X.woff": {
+    "file": "assets/fredoka-700-normal-C8FeHd3X.woff",
+    "src": "_fredoka-700-normal-C8FeHd3X.woff"
+  },
+  "_measure-DIjGQmGL.js": {
+    "file": "assets/measure-DIjGQmGL.js",
+    "name": "measure",
+    "imports": [
+      "_catalog-BVgv5uAp.js"
+    ]
+  },
+  "_plus-jakarta-sans-400-normal-BDKaGhyp.woff": {
+    "file": "assets/plus-jakarta-sans-400-normal-BDKaGhyp.woff",
+    "src": "_plus-jakarta-sans-400-normal-BDKaGhyp.woff"
+  },
+  "_plus-jakarta-sans-400-normal-Dhut76fR.woff2": {
+    "file": "assets/plus-jakarta-sans-400-normal-Dhut76fR.woff2",
+    "src": "_plus-jakarta-sans-400-normal-Dhut76fR.woff2"
+  },
+  "_plus-jakarta-sans-500-normal-Bf-nb4oT.woff2": {
+    "file": "assets/plus-jakarta-sans-500-normal-Bf-nb4oT.woff2",
+    "src": "_plus-jakarta-sans-500-normal-Bf-nb4oT.woff2"
+  },
+  "_plus-jakarta-sans-500-normal-DYtqi0QS.woff": {
+    "file": "assets/plus-jakarta-sans-500-normal-DYtqi0QS.woff",
+    "src": "_plus-jakarta-sans-500-normal-DYtqi0QS.woff"
+  },
+  "_plus-jakarta-sans-600-normal-BR_Ojra4.woff": {
+    "file": "assets/plus-jakarta-sans-600-normal-BR_Ojra4.woff",
+    "src": "_plus-jakarta-sans-600-normal-BR_Ojra4.woff"
+  },
+  "_plus-jakarta-sans-600-normal-DLTa1BUW.woff2": {
+    "file": "assets/plus-jakarta-sans-600-normal-DLTa1BUW.woff2",
+    "src": "_plus-jakarta-sans-600-normal-DLTa1BUW.woff2"
+  },
+  "_plus-jakarta-sans-700-normal-CfpNZvy6.woff2": {
+    "file": "assets/plus-jakarta-sans-700-normal-CfpNZvy6.woff2",
+    "src": "_plus-jakarta-sans-700-normal-CfpNZvy6.woff2"
+  },
+  "_plus-jakarta-sans-700-normal-DqEcQeE5.woff": {
+    "file": "assets/plus-jakarta-sans-700-normal-DqEcQeE5.woff",
+    "src": "_plus-jakarta-sans-700-normal-DqEcQeE5.woff"
+  },
+  "node_modules/framer-motion/dist/es/motion/features/drag-measure.mjs": {
+    "file": "assets/drag-measure-QJIKAqyW.js",
+    "name": "drag-measure",
+    "src": "node_modules/framer-motion/dist/es/motion/features/drag-measure.mjs",
+    "isDynamicEntry": true,
+    "imports": [
+      "_catalog-BVgv5uAp.js",
+      "_measure-DIjGQmGL.js"
+    ]
+  },
+  "node_modules/framer-motion/dist/es/motion/features/layout-fetched.mjs": {
+    "file": "assets/layout-fetched-DuKz7qFS.js",
+    "name": "layout-fetched",
+    "src": "node_modules/framer-motion/dist/es/motion/features/layout-fetched.mjs",
+    "isDynamicEntry": true,
+    "imports": [
+      "_catalog-BVgv5uAp.js",
+      "_as-number-D2484OOE.js",
+      "_measure-DIjGQmGL.js",
+      "resources/js/app.jsx"
+    ]
+  },
+  "resources/css/app.css": {
+    "file": "assets/app-Bw1FGaVI.css",
+    "name": "app",
+    "names": [
+      "app.css"
+    ],
+    "src": "resources/css/app.css",
+    "isEntry": true
+  },
+  "resources/js/Pages/Admin/Dashboard.jsx": {
+    "file": "assets/Dashboard-D2ViqYkw.js",
+    "name": "Dashboard",
+    "src": "resources/js/Pages/Admin/Dashboard.jsx",
+    "isDynamicEntry": true,
+    "imports": [
+      "resources/js/app.jsx",
+      "_catalog-BVgv5uAp.js"
+    ]
+  },
+  "resources/js/Pages/Admin/Login.jsx": {
+    "file": "assets/Login-lirQck7E.js",
+    "name": "Login",
+    "src": "resources/js/Pages/Admin/Login.jsx",
+    "isDynamicEntry": true,
+    "imports": [
+      "resources/js/app.jsx"
+    ]
+  },
+  "resources/js/Pages/Welcome.jsx": {
+    "file": "assets/Welcome-EIoqRer6.js",
+    "name": "Welcome",
+    "src": "resources/js/Pages/Welcome.jsx",
+    "isDynamicEntry": true,
+    "imports": [
+      "resources/js/app.jsx",
+      "_catalog-BVgv5uAp.js",
+      "_as-number-D2484OOE.js"
+    ]
+  },
+  "resources/js/app.jsx": {
+    "file": "assets/app-7jR3oMpA.js",
+    "name": "app",
+    "src": "resources/js/app.jsx",
+    "isEntry": true,
+    "dynamicImports": [
+      "resources/js/Pages/Admin/Dashboard.jsx",
+      "resources/js/Pages/Admin/Login.jsx",
+      "resources/js/Pages/Welcome.jsx"
+    ],
+    "css": [
+      "assets/app-Bw1FGaVI.css"
+    ]
+  }
+}
