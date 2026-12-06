@@ -10,6 +10,7 @@ use App\Models\StoreSetting;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response as HttpResponse;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Str;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -17,6 +18,18 @@ use Inertia\Response;
 class StorefrontController extends Controller
 {
     public function index(): Response
+    {
+        return $this->renderStorefront();
+    }
+
+    public function showProduct(Product $product): Response
+    {
+        $product->load(['category', 'variants']);
+
+        return $this->renderStorefront($product);
+    }
+
+    private function renderStorefront(?Product $activeProduct = null): Response
     {
         $settings = StoreSetting::allAsMap();
 
@@ -67,80 +80,147 @@ class StorefrontController extends Controller
             ->all();
 
         $siteUrl = rtrim($settings['site_url'] ?? 'https://railystore.web.id', '/');
+        $storeName = $settings['store_name'] ?? 'Raily Store';
         $seoTitle = $settings['seo_title'] ?? 'Raily Store - Pusat Akun Premium Murah';
         $seoDescription = $settings['seo_description'] ?? StoreSetting::defaults()['seo_description'];
+        $canonicalUrl = $siteUrl.'/';
 
-        $itemListElements = [];
-        foreach (array_slice($products, 0, 12) as $idx => $p) {
-            if (empty($p['variants'])) {
-                continue;
-            }
-            $prices = array_column($p['variants'], 'price');
-            $itemListElements[] = [
-                '@type' => 'ListItem',
-                'position' => $idx + 1,
-                'item' => [
-                    '@type' => 'Product',
-                    'name' => $p['name'],
-                    'description' => $p['description'],
-                    'brand' => [
-                        '@type' => 'Brand',
-                        'name' => $settings['store_name'] ?? 'Raily Store',
+        if ($activeProduct) {
+            $prices = $activeProduct->variants->pluck('price')->map(fn ($p) => (int) $p)->all();
+            $minPrice = ! empty($prices) ? min($prices) : 0;
+            $maxPrice = ! empty($prices) ? max($prices) : 0;
+            $formattedMin = 'Rp '.number_format($minPrice, 0, ',', '.');
+
+            $seoTitle = "{$activeProduct->name} Murah - {$storeName}";
+            $seoDescription = Str::limit(
+                "Beli {$activeProduct->name} mulai {$formattedMin} di {$storeName}. {$activeProduct->description}",
+                160,
+            );
+            $canonicalUrl = "{$siteUrl}/produk/{$activeProduct->slug}";
+
+            $jsonLd = [
+                '@context' => 'https://schema.org',
+                '@graph' => [
+                    [
+                        '@type' => 'Product',
+                        'name' => $activeProduct->name,
+                        'description' => $activeProduct->description,
+                        'url' => $canonicalUrl,
+                        'image' => $activeProduct->logo_path
+                            ? $siteUrl.$activeProduct->logo_path
+                            : $siteUrl.'/images/raily-banner.jpg',
+                        'brand' => [
+                            '@type' => 'Brand',
+                            'name' => $storeName,
+                        ],
+                        'offers' => [
+                            '@type' => 'AggregateOffer',
+                            'priceCurrency' => 'IDR',
+                            'lowPrice' => $minPrice,
+                            'highPrice' => $maxPrice,
+                            'offerCount' => count($prices),
+                            'availability' => $activeProduct->in_stock
+                                ? 'https://schema.org/InStock'
+                                : 'https://schema.org/OutOfStock',
+                            'url' => $canonicalUrl,
+                        ],
                     ],
-                    'offers' => [
-                        '@type' => 'AggregateOffer',
-                        'priceCurrency' => 'IDR',
-                        'lowPrice' => min($prices),
-                        'highPrice' => max($prices),
-                        'offerCount' => count($prices),
-                        'availability' => $p['inStock']
-                            ? 'https://schema.org/InStock'
-                            : 'https://schema.org/OutOfStock',
+                    [
+                        '@type' => 'BreadcrumbList',
+                        'itemListElement' => [
+                            [
+                                '@type' => 'ListItem',
+                                'position' => 1,
+                                'name' => $storeName,
+                                'item' => $siteUrl.'/',
+                            ],
+                            [
+                                '@type' => 'ListItem',
+                                'position' => 2,
+                                'name' => $activeProduct->name,
+                                'item' => $canonicalUrl,
+                            ],
+                        ],
+                    ],
+                ],
+            ];
+        } else {
+            $itemListElements = [];
+            foreach (array_slice($products, 0, 12) as $idx => $p) {
+                if (empty($p['variants'])) {
+                    continue;
+                }
+                $prices = array_column($p['variants'], 'price');
+                $productUrl = "{$siteUrl}/produk/{$p['id']}";
+                $itemListElements[] = [
+                    '@type' => 'ListItem',
+                    'position' => $idx + 1,
+                    'url' => $productUrl,
+                    'item' => [
+                        '@type' => 'Product',
+                        'name' => $p['name'],
+                        'url' => $productUrl,
+                        'description' => $p['description'],
+                        'brand' => [
+                            '@type' => 'Brand',
+                            'name' => $storeName,
+                        ],
+                        'offers' => [
+                            '@type' => 'AggregateOffer',
+                            'priceCurrency' => 'IDR',
+                            'lowPrice' => min($prices),
+                            'highPrice' => max($prices),
+                            'offerCount' => count($prices),
+                            'availability' => $p['inStock']
+                                ? 'https://schema.org/InStock'
+                                : 'https://schema.org/OutOfStock',
+                        ],
+                    ],
+                ];
+            }
+
+            $jsonLd = [
+                '@context' => 'https://schema.org',
+                '@graph' => [
+                    [
+                        '@type' => 'WebSite',
+                        '@id' => $siteUrl.'/#website',
+                        'url' => $siteUrl,
+                        'name' => $storeName,
+                        'alternateName' => ['Raily Store', 'RailyStore', 'Raily Store Akun Premium'],
+                        'description' => $seoDescription,
+                        'inLanguage' => 'id-ID',
+                    ],
+                    [
+                        '@type' => 'Store',
+                        '@id' => $siteUrl.'/#store',
+                        'name' => $storeName,
+                        'url' => $siteUrl,
+                        'logo' => $siteUrl.'/images/raily-logo.jpg',
+                        'image' => $siteUrl.'/images/raily-banner.jpg',
+                        'description' => $seoDescription,
+                        'priceRange' => 'Rp10.000 - Rp285.000',
+                        'telephone' => '+'.$settings['whatsapp_number'],
+                    ],
+                    [
+                        '@type' => 'ItemList',
+                        'name' => 'Katalog Akun Premium Raily Store',
+                        'itemListElement' => $itemListElements,
                     ],
                 ],
             ];
         }
 
-        $jsonLd = [
-            '@context' => 'https://schema.org',
-            '@graph' => [
-                [
-                    '@type' => 'WebSite',
-                    '@id' => $siteUrl.'/#website',
-                    'url' => $siteUrl,
-                    'name' => $settings['store_name'] ?? 'Raily Store',
-                    'alternateName' => ['Raily Store', 'RailyStore', 'Raily Store Akun Premium'],
-                    'description' => $seoDescription,
-                    'inLanguage' => 'id-ID',
-                ],
-                [
-                    '@type' => 'Store',
-                    '@id' => $siteUrl.'/#store',
-                    'name' => $settings['store_name'] ?? 'Raily Store',
-                    'url' => $siteUrl,
-                    'logo' => $siteUrl.'/images/raily-logo.jpg',
-                    'image' => $siteUrl.'/images/raily-banner.jpg',
-                    'description' => $seoDescription,
-                    'priceRange' => 'Rp10.000 - Rp285.000',
-                    'telephone' => '+'.$settings['whatsapp_number'],
-                ],
-                [
-                    '@type' => 'ItemList',
-                    'name' => 'Katalog Akun Premium Raily Store',
-                    'itemListElement' => $itemListElements,
-                ],
-            ],
-        ];
-
         return Inertia::render('Welcome', [
             'categories' => array_merge([['id' => 'all', 'label' => 'Semua Produk']], $categories),
             'products' => $products,
             'storeSettings' => $settings,
+            'initialProductSlug' => $activeProduct?->slug,
         ])->withViewData([
             'seo' => [
                 'title' => $seoTitle,
                 'description' => $seoDescription,
-                'canonical' => $siteUrl.'/',
+                'canonical' => $canonicalUrl,
                 'ogImage' => $siteUrl.'/images/raily-banner.jpg',
                 'robots' => 'index, follow, max-image-preview:large',
                 'jsonLd' => $jsonLd,
@@ -213,18 +293,43 @@ class StorefrontController extends Controller
     {
         $settings = StoreSetting::allAsMap();
         $siteUrl = rtrim($settings['site_url'] ?? 'https://railystore.web.id', '/');
-        $lastmod = Product::query()->max('updated_at') ?? now()->toAtomString();
-        $lastmodIso = \Illuminate\Support\Carbon::parse($lastmod)->toAtomString();
+        $products = Product::query()
+            ->select(['slug', 'updated_at'])
+            ->orderBy('sort_order')
+            ->orderBy('id')
+            ->get();
 
-        $xml = <<<XML
-<?xml version="1.0" encoding="UTF-8"?>
-<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+        $homeLastmod = $products->max('updated_at') ?? now();
+        $homeLastmodIso = Carbon::parse($homeLastmod)->toAtomString();
+
+        $urls = [];
+        $urls[] = <<<XML
   <url>
     <loc>{$siteUrl}/</loc>
-    <lastmod>{$lastmodIso}</lastmod>
+    <lastmod>{$homeLastmodIso}</lastmod>
     <changefreq>daily</changefreq>
     <priority>1.0</priority>
   </url>
+XML;
+
+        foreach ($products as $product) {
+            $lastmodIso = Carbon::parse($product->updated_at ?? now())->toAtomString();
+            $loc = htmlspecialchars("{$siteUrl}/produk/{$product->slug}", ENT_XML1);
+            $urls[] = <<<XML
+  <url>
+    <loc>{$loc}</loc>
+    <lastmod>{$lastmodIso}</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.9</priority>
+  </url>
+XML;
+        }
+
+        $body = implode("\n", $urls);
+        $xml = <<<XML
+<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+{$body}
 </urlset>
 XML;
 

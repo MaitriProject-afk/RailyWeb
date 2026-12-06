@@ -1,0 +1,1 @@
+import{Lt as e}from"./catalog-C5HCf8fX.js";function t(t){return e(t)&&`ownerSVGElement`in t}var n=e=>typeof e==`number`?e:parseFloat(e);export{t as n,n as t};

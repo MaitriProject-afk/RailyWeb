@@ -91,7 +91,17 @@ export default function ProductCard({ product, onOpenDetail, onQuickAdd }) {
                         </motion.div>
                         <div className="min-w-0 flex-1">
                             <h3 className="font-display break-words text-base font-semibold leading-snug text-ink sm:text-lg">
-                                {product.name}
+                                <a
+                                    href={`/produk/${product.id}`}
+                                    onClick={(e) => {
+                                        if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+                                        e.preventDefault();
+                                        onOpenDetail(product, activeVariant.id);
+                                    }}
+                                    className="transition-colors hover:text-cta"
+                                >
+                                    {product.name}
+                                </a>
                             </h3>
                             <p className="mt-0.5 text-xs font-medium text-ink-muted">
                                 {product.shortInfo}
@@ -185,13 +195,17 @@ export default function ProductCard({ product, onOpenDetail, onQuickAdd }) {
                 </div>
 
                 <div className="mt-3.5 grid grid-cols-2 gap-2">
-                    <button
-                        type="button"
-                        onClick={() => onOpenDetail(product, activeVariant.id)}
+                    <a
+                        href={`/produk/${product.id}`}
+                        onClick={(e) => {
+                            if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+                            e.preventDefault();
+                            onOpenDetail(product, activeVariant.id);
+                        }}
                         className="sticker-btn inline-flex min-h-[44px] items-center justify-center rounded-[12px] bg-surface px-3 text-xs font-bold text-ink hover:bg-blush sm:text-sm"
                     >
                         Detail &amp; WA
-                    </button>
+                    </a>
 
                     <div className="relative">
                         {/* Juicy mini confetti/star burst on add to cart */}

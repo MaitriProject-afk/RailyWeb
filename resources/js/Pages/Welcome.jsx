@@ -1,6 +1,6 @@
 import { Head } from '@inertiajs/react';
 import { AnimatePresence, motion } from 'motion/react';
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import CartDrawer from '../components/CartDrawer';
 import CatalogSection from '../components/CatalogSection';
 import FaqSection from '../components/FaqSection';
@@ -10,15 +10,58 @@ import Navbar from '../components/Navbar';
 import OrderGuideSection from '../components/OrderGuideSection';
 import ProductDetailModal from '../components/ProductDetailModal';
 
-export default function Welcome({ categories, products, storeSettings }) {
+export default function Welcome({ categories, products, storeSettings, initialProductSlug }) {
     const [searchQuery, setSearchQuery] = useState('');
     const [cartItems, setCartItems] = useState([]);
     const [cartOpen, setCartOpen] = useState(false);
-    const [detailState, setDetailState] = useState({ product: null, variantId: null });
+    const [detailState, setDetailState] = useState(() => {
+        if (initialProductSlug && Array.isArray(products)) {
+            const matched = products.find((p) => p.id === initialProductSlug);
+            if (matched) {
+                return { product: matched, variantId: matched.variants?.[0]?.id || null };
+            }
+        }
+        return { product: null, variantId: null };
+    });
     const [toastMessage, setToastMessage] = useState('');
 
     const whatsappNumber = storeSettings?.whatsapp_number;
-    const seoTitle = storeSettings?.seo_title || 'Raily Store - Pusat Akun Premium Murah';
+    const storeName = storeSettings?.store_name || 'Raily Store';
+    const baseSeoTitle = storeSettings?.seo_title || 'Raily Store - Pusat Akun Premium Murah';
+    const activeTitle = detailState.product
+        ? `${detailState.product.name} Murah - ${storeName}`
+        : baseSeoTitle;
+
+    const handleOpenDetail = useCallback((product, variantId) => {
+        setDetailState({ product, variantId });
+        const targetPath = `/produk/${product.id}`;
+        if (window.location.pathname !== targetPath) {
+            window.history.pushState({ productSlug: product.id }, '', targetPath);
+        }
+    }, []);
+
+    const handleCloseDetail = useCallback(() => {
+        setDetailState({ product: null, variantId: null });
+        if (window.location.pathname.startsWith('/produk/')) {
+            window.history.pushState({}, '', '/');
+        }
+    }, []);
+
+    useEffect(() => {
+        const onPopState = () => {
+            const match = window.location.pathname.match(/^\/produk\/([^/]+)$/);
+            if (match && Array.isArray(products)) {
+                const found = products.find((p) => p.id === match[1]);
+                if (found) {
+                    setDetailState({ product: found, variantId: found.variants?.[0]?.id || null });
+                    return;
+                }
+            }
+            setDetailState({ product: null, variantId: null });
+        };
+        window.addEventListener('popstate', onPopState);
+        return () => window.removeEventListener('popstate', onPopState);
+    }, [products]);
 
     const totalCartCount = cartItems.reduce((sum, item) => sum + item.qty, 0);
 
@@ -74,7 +117,7 @@ export default function Welcome({ categories, products, storeSettings }) {
 
     return (
         <>
-            <Head title={seoTitle} />
+            <Head title={activeTitle} />
 
             <div className="min-h-screen bg-canvas text-ink">
                 <Navbar cartCount={totalCartCount} onOpenCart={() => setCartOpen(true)} />
@@ -87,9 +130,7 @@ export default function Welcome({ categories, products, storeSettings }) {
                         products={products}
                         searchQuery={searchQuery}
                         onSearchChange={setSearchQuery}
-                        onOpenDetail={(product, variantId) =>
-                            setDetailState({ product, variantId })
-                        }
+                        onOpenDetail={handleOpenDetail}
                         onQuickAdd={(product, variant) => handleAddToCart(product, variant, 1)}
                     />
 
@@ -105,7 +146,7 @@ export default function Welcome({ categories, products, storeSettings }) {
                 product={detailState.product}
                 initialVariantId={detailState.variantId}
                 whatsappNumber={whatsappNumber}
-                onClose={() => setDetailState({ product: null, variantId: null })}
+                onClose={handleCloseDetail}
                 onAddToCart={handleAddToCart}
             />
 

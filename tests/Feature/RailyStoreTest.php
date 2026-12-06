@@ -36,6 +36,18 @@ class RailyStoreTest extends TestCase
         $response->assertStatus(200);
         $response->assertHeader('Content-Type', 'application/xml; charset=UTF-8');
         $response->assertSee('https://railystore.web.id/', false);
+        $response->assertSee('https://railystore.web.id/produk/netflix-premium', false);
+        $response->assertSee('https://railystore.web.id/produk/spotify-premium', false);
+    }
+
+    public function test_product_deep_link_renders_unique_seo_metadata(): void
+    {
+        $response = $this->get('/produk/netflix-premium');
+
+        $response->assertStatus(200);
+        $response->assertSee('Netflix Premium UHD 4K Murah - Raily Store');
+        $response->assertSee('https://railystore.web.id/produk/netflix-premium', false);
+        $response->assertSee('BreadcrumbList', false);
     }
 
     public function test_admin_dashboard_is_protected_from_guests(): void

@@ -7,6 +7,7 @@ use Illuminate\Support\Facades\Route;
 
 // Public Storefront & SEO Routes
 Route::get('/', [StorefrontController::class, 'index'])->name('home');
+Route::get('/produk/{product:slug}', [StorefrontController::class, 'showProduct'])->name('products.show');
 Route::post('/orders', [StorefrontController::class, 'storeOrder'])->name('orders.store');
 Route::get('/sitemap.xml', [StorefrontController::class, 'sitemap'])->name('sitemap');
 
