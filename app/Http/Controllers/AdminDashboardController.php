@@ -45,11 +45,20 @@ class AdminDashboardController extends Controller
         $soonCutoff = now()->addDays(5)->endOfDay();
 
         $warrantyStats = [
-            'activeCount' => Warranty::whereDate('expires_at', '>=', $today->toDateString())->count(),
-            'expiringSoonCount' => Warranty::whereDate('expires_at', '>=', $today->toDateString())
+            'activeCount' => Warranty::where('has_warranty', true)
+                ->whereNotNull('expires_at')
+                ->whereDate('expires_at', '>=', $today->toDateString())
+                ->count(),
+            'expiringSoonCount' => Warranty::where('has_warranty', true)
+                ->whereNotNull('expires_at')
+                ->whereDate('expires_at', '>=', $today->toDateString())
                 ->whereDate('expires_at', '<=', $soonCutoff->toDateString())
                 ->count(),
-            'expiredCount' => Warranty::whereDate('expires_at', '<', $today->toDateString())->count(),
+            'expiredCount' => Warranty::where('has_warranty', true)
+                ->whereNotNull('expires_at')
+                ->whereDate('expires_at', '<', $today->toDateString())
+                ->count(),
+            'noWarrantyCount' => Warranty::where('has_warranty', false)->count(),
             'todayRevenue' => (int) Warranty::whereDate('purchased_at', $today->toDateString())->sum('price'),
             'todayCount' => Warranty::whereDate('purchased_at', $today->toDateString())->count(),
             'monthRevenue' => (int) Warranty::whereYear('purchased_at', $today->year)
@@ -117,10 +126,14 @@ class AdminDashboardController extends Controller
         ]);
 
         foreach ($data['variants'] as $idx => $variant) {
+            $hasWarranty = array_key_exists('has_warranty', $variant) ? (bool) $variant['has_warranty'] : true;
             $product->variants()->create([
                 'label' => $variant['label'],
                 'duration' => $variant['duration'],
-                'duration_days' => (int) ($variant['duration_days'] ?? $this->inferDurationDays($variant['duration'])),
+                'duration_days' => $hasWarranty
+                    ? (int) ($variant['duration_days'] ?? $this->inferDurationDays($variant['duration']))
+                    : 0,
+                'has_warranty' => $hasWarranty,
                 'type' => $variant['type'],
                 'price' => (int) $variant['price'],
                 'note' => $variant['note'] ?? '',
@@ -154,10 +167,14 @@ class AdminDashboardController extends Controller
 
         $product->variants()->delete();
         foreach ($data['variants'] as $idx => $variant) {
+            $hasWarranty = array_key_exists('has_warranty', $variant) ? (bool) $variant['has_warranty'] : true;
             $product->variants()->create([
                 'label' => $variant['label'],
                 'duration' => $variant['duration'],
-                'duration_days' => (int) ($variant['duration_days'] ?? $this->inferDurationDays($variant['duration'])),
+                'duration_days' => $hasWarranty
+                    ? (int) ($variant['duration_days'] ?? $this->inferDurationDays($variant['duration']))
+                    : 0,
+                'has_warranty' => $hasWarranty,
                 'type' => $variant['type'],
                 'price' => (int) $variant['price'],
                 'note' => $variant['note'] ?? '',
@@ -262,6 +279,11 @@ class AdminDashboardController extends Controller
     public function storeWarranty(Request $request): RedirectResponse
     {
         $data = $this->validateWarranty($request);
+        $hasWarranty = (bool) ($data['has_warranty'] ?? true);
+        if (! $hasWarranty) {
+            $data['expires_at'] = null;
+        }
+        $data['has_warranty'] = $hasWarranty;
 
         do {
             $code = 'GRN-'.now()->format('ymd').'-'.strtoupper(Str::random(4));
@@ -273,19 +295,31 @@ class AdminDashboardController extends Controller
             'claim_history' => [],
         ]));
 
-        return back()->with('success', "Garansi {$code} untuk {$data['customer_name']} berhasil dicatat.");
+        $label = $hasWarranty ? 'Garansi' : 'Transaksi (No Garansi)';
+
+        return back()->with('success', "{$label} {$code} untuk {$data['customer_name']} berhasil dicatat.");
     }
 
     public function updateWarranty(Request $request, Warranty $warranty): RedirectResponse
     {
         $data = $this->validateWarranty($request);
+        $hasWarranty = (bool) ($data['has_warranty'] ?? true);
+        if (! $hasWarranty) {
+            $data['expires_at'] = null;
+        }
+        $data['has_warranty'] = $hasWarranty;
+
         $warranty->update($data);
 
-        return back()->with('success', "Data garansi {$warranty->warranty_code} berhasil diperbarui.");
+        return back()->with('success', "Data {$warranty->warranty_code} berhasil diperbarui.");
     }
 
     public function claimWarranty(Request $request, Warranty $warranty): RedirectResponse
     {
+        if (! $warranty->has_warranty) {
+            return back()->with('error', "Transaksi {$warranty->warranty_code} tercatat No Garansi dan tidak dapat diklaim.");
+        }
+
         $validated = $request->validate([
             'new_account_info' => ['nullable', 'string', 'max:500'],
             'claim_note' => ['required', 'string', 'max:400'],
@@ -307,7 +341,9 @@ class AdminDashboardController extends Controller
                 : $warranty->account_info,
         ]);
 
-        return back()->with('success', "Klaim garansi {$warranty->warranty_code} berhasil dicatat (masa berlaku tetap s/d {$warranty->expires_at->format('d M Y')}).");
+        $expLabel = $warranty->expires_at ? $warranty->expires_at->format('d M Y') : '-';
+
+        return back()->with('success', "Klaim garansi {$warranty->warranty_code} berhasil dicatat (masa berlaku tetap s/d {$expLabel}).");
     }
 
     public function destroyWarranty(Warranty $warranty): RedirectResponse
@@ -320,6 +356,8 @@ class AdminDashboardController extends Controller
 
     private function validateWarranty(Request $request): array
     {
+        $hasWarranty = $request->boolean('has_warranty', true);
+
         return $request->validate([
             'product_id' => ['nullable', 'integer', 'exists:products,id'],
             'product_variant_id' => ['nullable', 'integer', 'exists:product_variants,id'],
@@ -330,8 +368,11 @@ class AdminDashboardController extends Controller
             'customer_name' => ['required', 'string', 'max:120'],
             'customer_whatsapp' => ['required', 'string', 'max:35'],
             'account_info' => ['nullable', 'string', 'max:500'],
+            'has_warranty' => ['boolean'],
             'purchased_at' => ['required', 'date'],
-            'expires_at' => ['required', 'date', 'after_or_equal:purchased_at'],
+            'expires_at' => $hasWarranty
+                ? ['required', 'date', 'after_or_equal:purchased_at']
+                : ['nullable', 'date'],
             'note' => ['nullable', 'string', 'max:500'],
         ]);
     }
@@ -377,7 +418,8 @@ class AdminDashboardController extends Controller
             'variants' => ['required', 'array', 'min:1'],
             'variants.*.label' => ['required', 'string', 'max:80'],
             'variants.*.duration' => ['required', 'string', 'max:50'],
-            'variants.*.duration_days' => ['nullable', 'integer', 'min:1', 'max:3650'],
+            'variants.*.duration_days' => ['nullable', 'integer', 'min:0', 'max:3650'],
+            'variants.*.has_warranty' => ['nullable', 'boolean'],
             'variants.*.type' => ['required', 'string', 'max:60'],
             'variants.*.price' => ['required', 'integer', 'min:0'],
             'variants.*.note' => ['nullable', 'string', 'max:180'],

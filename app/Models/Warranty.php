@@ -18,6 +18,7 @@ class Warranty extends Model
         'customer_name',
         'customer_whatsapp',
         'account_info',
+        'has_warranty',
         'purchased_at',
         'expires_at',
         'claim_count',
@@ -30,6 +31,7 @@ class Warranty extends Model
         return [
             'price' => 'integer',
             'claim_count' => 'integer',
+            'has_warranty' => 'boolean',
             'claim_history' => 'array',
             'purchased_at' => 'date:Y-m-d',
             'expires_at' => 'date:Y-m-d',

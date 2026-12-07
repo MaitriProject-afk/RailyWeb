@@ -18,6 +18,7 @@ const EMPTY_VARIANT = {
     label: '1 Bulan (Sharing)',
     duration: '1 Bulan',
     duration_days: 30,
+    has_warranty: true,
     type: 'Sharing',
     price: 20000,
     note: '',
@@ -119,7 +120,8 @@ export default function AdminDashboard({
                     ? product.variants.map((v) => ({
                           label: v.label,
                           duration: v.duration,
-                          duration_days: v.duration_days || 30,
+                          duration_days: v.duration_days ?? 30,
+                          has_warranty: v.has_warranty !== false,
                           type: v.type,
                           price: v.price,
                           note: v.note || '',
@@ -682,6 +684,11 @@ export default function AdminDashboard({
                                                                 <strong className="font-bold tabular-nums text-ink">
                                                                     {formatRupiah(v.price)}
                                                                 </strong>
+                                                                {v.has_warranty === false && (
+                                                                    <span className="rounded bg-blush px-1.5 py-0.5 text-[10px] font-bold text-ink-muted">
+                                                                        No Garansi
+                                                                    </span>
+                                                                )}
                                                             </span>
                                                         ))}
                                                     </div>
@@ -781,6 +788,7 @@ export default function AdminDashboard({
                                 warrantyStats={warrantyStats}
                                 products={products}
                                 storeName={settings.store_name || 'Raily Store'}
+                                siteUrl={settings.site_url || 'https://railystore.web.id'}
                                 openTrigger={warrantyModalTrigger}
                             />
                         )}
@@ -1410,73 +1418,115 @@ export default function AdminDashboard({
                                     {productForm.data.variants.map((variant, idx) => (
                                         <div
                                             key={idx}
-                                            className="grid grid-cols-2 gap-2 rounded-[12px] border border-ink/25 bg-canvas p-2.5 sm:grid-cols-12"
+                                            className="space-y-2 rounded-[12px] border border-ink/25 bg-canvas p-2.5"
                                         >
-                                            <input
-                                                type="text"
-                                                required
-                                                placeholder="Label (1 Bulan)"
-                                                value={variant.label}
-                                                onChange={(e) => updateVariantField(idx, 'label', e.target.value)}
-                                                className="col-span-2 rounded-lg border border-ink bg-surface px-2.5 py-1.5 text-xs sm:col-span-3"
-                                            />
-                                            <input
-                                                type="text"
-                                                required
-                                                placeholder="Durasi (1 Bulan)"
-                                                value={variant.duration}
-                                                onChange={(e) =>
-                                                    updateVariantField(idx, 'duration', e.target.value)
-                                                }
-                                                className="rounded-lg border border-ink bg-surface px-2.5 py-1.5 text-xs sm:col-span-2"
-                                            />
-                                            <input
-                                                type="number"
-                                                required
-                                                min="1"
-                                                title="Durasi garansi dalam hari (contoh: 30, 60, 90, 365)"
-                                                placeholder="Hari (30)"
-                                                value={variant.duration_days ?? 30}
-                                                onChange={(e) =>
-                                                    updateVariantField(idx, 'duration_days', Number(e.target.value))
-                                                }
-                                                className="rounded-lg border border-ink bg-accent-gold/25 px-2 py-1.5 text-xs font-bold tabular-nums sm:col-span-1"
-                                            />
-                                            <input
-                                                type="text"
-                                                required
-                                                placeholder="Tipe"
-                                                value={variant.type}
-                                                onChange={(e) => updateVariantField(idx, 'type', e.target.value)}
-                                                className="rounded-lg border border-ink bg-surface px-2.5 py-1.5 text-xs sm:col-span-2"
-                                            />
-                                            <input
-                                                type="number"
-                                                required
-                                                min="0"
-                                                placeholder="Harga Rp"
-                                                value={variant.price}
-                                                onChange={(e) =>
-                                                    updateVariantField(idx, 'price', Number(e.target.value))
-                                                }
-                                                className="rounded-lg border border-ink bg-surface px-2.5 py-1.5 text-xs font-bold tabular-nums sm:col-span-2"
-                                            />
-                                            <input
-                                                type="text"
-                                                placeholder="Catatan"
-                                                value={variant.note}
-                                                onChange={(e) => updateVariantField(idx, 'note', e.target.value)}
-                                                className="rounded-lg border border-ink bg-surface px-2.5 py-1.5 text-xs sm:col-span-1"
-                                            />
-                                            <button
-                                                type="button"
-                                                disabled={productForm.data.variants.length <= 1}
-                                                onClick={() => removeVariantRow(idx)}
-                                                aria-label="Hapus varian"
-                                                className="inline-flex items-center justify-center rounded-lg border border-[#9E1C36] bg-[#FDE8EC] px-2 py-1.5 text-xs font-bold text-[#9E1C36] disabled:opacity-40 sm:col-span-1"
-                                            >
-                                                ×
-                                            </button>
+                                            <div className="grid grid-cols-2 gap-2 sm:grid-cols-12">
+                                                <input
+                                                    type="text"
+                                                    required
+                                                    placeholder="Label (1 Bulan)"
+                                                    value={variant.label}
+                                                    onChange={(e) => updateVariantField(idx, 'label', e.target.value)}
+                                                    className="col-span-2 rounded-lg border border-ink bg-surface px-2.5 py-1.5 text-xs sm:col-span-3"
+                                                />
+                                                <input
+                                                    type="text"
+                                                    required
+                                                    placeholder="Durasi (1 Bulan)"
+                                                    value={variant.duration}
+                                                    onChange={(e) =>
+                                                        updateVariantField(idx, 'duration', e.target.value)
+                                                    }
+                                                    className="rounded-lg border border-ink bg-surface px-2.5 py-1.5 text-xs sm:col-span-2"
+                                                />
+                                                <input
+                                                    type="text"
+                                                    required
+                                                    placeholder="Tipe"
+                                                    value={variant.type}
+                                                    onChange={(e) => updateVariantField(idx, 'type', e.target.value)}
+                                                    className="rounded-lg border border-ink bg-surface px-2.5 py-1.5 text-xs sm:col-span-2"
+                                                />
+                                                <input
+                                                    type="number"
+                                                    required
+                                                    min="0"
+                                                    placeholder="Harga Rp"
+                                                    value={variant.price}
+                                                    onChange={(e) =>
+                                                        updateVariantField(idx, 'price', Number(e.target.value))
+                                                    }
+                                                    className="rounded-lg border border-ink bg-surface px-2.5 py-1.5 text-xs font-bold tabular-nums sm:col-span-2"
+                                                />
+                                                <input
+                                                    type="text"
+                                                    placeholder="Catatan singkat"
+                                                    value={variant.note}
+                                                    onChange={(e) => updateVariantField(idx, 'note', e.target.value)}
+                                                    className="rounded-lg border border-ink bg-surface px-2.5 py-1.5 text-xs sm:col-span-2"
+                                                />
+                                                <button
+                                                    type="button"
+                                                    disabled={productForm.data.variants.length <= 1}
+                                                    onClick={() => removeVariantRow(idx)}
+                                                    aria-label="Hapus varian"
+                                                    className="inline-flex items-center justify-center rounded-lg border border-[#9E1C36] bg-[#FDE8EC] px-2 py-1.5 text-xs font-bold text-[#9E1C36] disabled:opacity-40 sm:col-span-1"
+                                                >
+                                                    ×
+                                                </button>
+                                            </div>
+
+                                            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-ink/10 pt-2 text-xs">
+                                                <label className="inline-flex items-center gap-1.5 font-bold text-ink">
+                                                    <input
+                                                        type="checkbox"
+                                                        checked={variant.has_warranty !== false}
+                                                        onChange={(e) => {
+                                                            const checked = e.target.checked;
+                                                            const next = [...productForm.data.variants];
+                                                            next[idx] = {
+                                                                ...next[idx],
+                                                                has_warranty: checked,
+                                                                duration_days: checked
+                                                                    ? next[idx].duration_days || 30
+                                                                    : 0,
+                                                            };
+                                                            productForm.setData('variants', next);
+                                                        }}
+                                                        className="h-4 w-4 accent-cta"
+                                                    />
+                                                    <span>
+                                                        {variant.has_warranty !== false
+                                                            ? 'Bergaransi'
+                                                            : 'No Garansi'}
+                                                    </span>
+                                                </label>
+
+                                                {variant.has_warranty !== false ? (
+                                                    <label className="inline-flex items-center gap-1.5 font-semibold text-ink-muted">
+                                                        <span>Durasi garansi:</span>
+                                                        <input
+                                                            type="number"
+                                                            required
+                                                            min="1"
+                                                            value={variant.duration_days || 30}
+                                                            onChange={(e) =>
+                                                                updateVariantField(
+                                                                    idx,
+                                                                    'duration_days',
+                                                                    Number(e.target.value),
+                                                                )
+                                                            }
+                                                            className="w-16 rounded-md border border-ink bg-accent-gold/30 px-2 py-0.5 text-center text-xs font-bold tabular-nums text-ink"
+                                                        />
+                                                        <span>hari</span>
+                                                    </label>
+                                                ) : (
+                                                    <span className="rounded bg-blush px-2 py-0.5 text-[11px] font-bold text-ink-muted">
+                                                        Varian ini tampil &amp; dicatat sebagai No Garansi
+                                                    </span>
+                                                )}
+                                            </div>
                                         </div>
                                     ))}
                                 </div>

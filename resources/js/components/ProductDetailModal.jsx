@@ -102,10 +102,16 @@ export default function ProductDetailModal({
                                         {product.name}
                                     </h3>
                                     <div className="mt-0.5 flex flex-wrap items-center gap-2">
-                                        <span className="inline-flex items-center gap-1 rounded-[8px] border border-ink bg-accent-gold px-2 py-0.5 text-[11px] font-bold text-ink">
-                                            <CrownIcon className="h-3.5 w-3.5 text-accent-gold" />
-                                            {product.warranty}
-                                        </span>
+                                        {activeVariant.hasWarranty === false ? (
+                                            <span className="rounded-[8px] border border-ink/35 bg-blush px-2 py-0.5 text-[11px] font-bold text-ink-muted">
+                                                No Garansi
+                                            </span>
+                                        ) : (
+                                            <span className="inline-flex items-center gap-1 rounded-[8px] border border-ink bg-accent-gold px-2 py-0.5 text-[11px] font-bold text-ink">
+                                                <CrownIcon className="h-3.5 w-3.5 text-accent-gold" />
+                                                {product.warranty}
+                                            </span>
+                                        )}
                                         {!product.inStock && (
                                             <span className="rounded-[8px] border border-[#9E1C36] bg-[#FDE8EC] px-2 py-0.5 text-[11px] font-bold text-[#9E1C36]">
                                                 Stok Habis

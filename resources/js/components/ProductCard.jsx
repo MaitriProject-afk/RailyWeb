@@ -189,9 +189,15 @@ export default function ProductCard({ product, onOpenDetail, onQuickAdd }) {
                             {formatRupiah(activeVariant.price)}
                         </motion.p>
                     </div>
-                    <span className="rounded-[8px] border border-ink/25 bg-canvas px-2 py-1 text-[11px] font-semibold text-ink">
-                        {product.warranty}
-                    </span>
+                    {activeVariant.hasWarranty === false ? (
+                        <span className="rounded-[8px] border border-ink/30 bg-blush/60 px-2 py-1 text-[11px] font-bold text-ink-muted">
+                            No Garansi
+                        </span>
+                    ) : (
+                        <span className="rounded-[8px] border border-ink/25 bg-canvas px-2 py-1 text-[11px] font-semibold text-ink">
+                            {product.warranty}
+                        </span>
+                    )}
                 </div>
 
                 <div className="mt-3.5 grid grid-cols-2 gap-2">

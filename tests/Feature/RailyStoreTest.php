@@ -155,4 +155,36 @@ class RailyStoreTest extends TestCase
         $this->assertSame('akun02@raily.id | PIN 5678', $warranty->account_info);
         $this->assertSame('2027-01-06', $warranty->expires_at->format('Y-m-d'));
     }
+
+    public function test_admin_can_record_no_warranty_sale_and_claims_are_blocked(): void
+    {
+        $admin = User::where('email', 'railystore02@gmail.com')->firstOrFail();
+
+        $this->actingAs($admin)
+            ->post('/admin/warranties', [
+                'product_name' => 'Netflix Promo Trial',
+                'variant_label' => '1 Bulan (No Garansi)',
+                'variant_type' => 'Sharing',
+                'price' => 15000,
+                'customer_name' => 'Andi Pratama',
+                'customer_whatsapp' => '081200001111',
+                'has_warranty' => false,
+                'purchased_at' => '2026-12-07',
+                'expires_at' => null,
+            ])
+            ->assertRedirect();
+
+        $record = Warranty::where('customer_name', 'Andi Pratama')->firstOrFail();
+        $this->assertFalse($record->has_warranty);
+        $this->assertNull($record->expires_at);
+
+        $this->actingAs($admin)
+            ->post("/admin/warranties/{$record->id}/claim", [
+                'claim_note' => 'Coba klaim',
+            ])
+            ->assertRedirect()
+            ->assertSessionHas('error');
+
+        $this->assertSame(0, $record->fresh()->claim_count);
+    }
 }

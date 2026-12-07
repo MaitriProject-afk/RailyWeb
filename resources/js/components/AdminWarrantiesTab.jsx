@@ -1,7 +1,9 @@
 import { router, useForm } from '@inertiajs/react';
 import { useMemo, useState } from 'react';
 import { formatRupiah } from '../data/catalog';
+import { generateReceiptImage } from '../utils/receiptGenerator';
 import {
+    CheckIcon,
     CloseIcon,
     CrownIcon,
     SearchIcon,
@@ -60,6 +62,7 @@ export default function AdminWarrantiesTab({
     warrantyStats = {},
     products = [],
     storeName = 'Raily Store',
+    siteUrl = 'https://railystore.web.id',
     openTrigger = 0,
 }) {
     const [search, setSearch] = useState('');
@@ -67,6 +70,9 @@ export default function AdminWarrantiesTab({
     const [modalOpen, setModalOpen] = useState(false);
     const [editingWarranty, setEditingWarranty] = useState(null);
     const [claimTarget, setClaimTarget] = useState(null);
+    const [receiptModal, setReceiptModal] = useState(null); // { warranty, dataUrl, blob, filename }
+    const [receiptStatus, setReceiptStatus] = useState('');
+    const [generatingReceiptId, setGeneratingReceiptId] = useState(null);
 
     const defaultProduct = products[0] || null;
     const defaultVariant = defaultProduct?.variants?.[0] || null;
@@ -81,6 +87,7 @@ export default function AdminWarrantiesTab({
         customer_name: '',
         customer_whatsapp: '',
         account_info: '',
+        has_warranty: defaultVariant ? defaultVariant.has_warranty !== false : true,
         purchased_at: getTodayYmd(),
         expires_at: addDaysYmd(getTodayYmd(), defaultVariant?.duration_days || 30),
         note: '',
@@ -97,6 +104,7 @@ export default function AdminWarrantiesTab({
             const prod = products[0] || null;
             const variant = prod?.variants?.[0] || null;
             const today = getTodayYmd();
+            const hasW = variant ? variant.has_warranty !== false : true;
             setEditingWarranty(null);
             form.setData({
                 product_id: prod?.id || '',
@@ -108,8 +116,9 @@ export default function AdminWarrantiesTab({
                 customer_name: '',
                 customer_whatsapp: '',
                 account_info: '',
+                has_warranty: hasW,
                 purchased_at: today,
-                expires_at: addDaysYmd(today, variant?.duration_days || 30),
+                expires_at: hasW ? addDaysYmd(today, variant?.duration_days || 30) : '',
                 note: '',
             });
             form.clearErrors();
@@ -133,6 +142,7 @@ export default function AdminWarrantiesTab({
             return;
         }
         const firstVar = prod.variants?.[0] || null;
+        const hasW = firstVar ? firstVar.has_warranty !== false : true;
         form.setData((prev) => ({
             ...prev,
             product_id: prod.id,
@@ -141,7 +151,8 @@ export default function AdminWarrantiesTab({
             variant_label: firstVar?.label || '',
             variant_type: firstVar?.type || '',
             price: firstVar?.price ?? prev.price,
-            expires_at: addDaysYmd(prev.purchased_at, firstVar?.duration_days || 30),
+            has_warranty: hasW,
+            expires_at: hasW ? addDaysYmd(prev.purchased_at, firstVar?.duration_days || 30) : '',
         }));
     };
 
@@ -150,13 +161,15 @@ export default function AdminWarrantiesTab({
             (v) => String(v.id) === String(variantId),
         );
         if (!variant) return;
+        const hasW = variant.has_warranty !== false;
         form.setData((prev) => ({
             ...prev,
             product_variant_id: variant.id,
             variant_label: variant.label,
             variant_type: variant.type || '',
             price: variant.price,
-            expires_at: addDaysYmd(prev.purchased_at, variant.duration_days || 30),
+            has_warranty: hasW,
+            expires_at: hasW ? addDaysYmd(prev.purchased_at, variant.duration_days || 30) : '',
         }));
     };
 
@@ -168,7 +181,7 @@ export default function AdminWarrantiesTab({
         form.setData((prev) => ({
             ...prev,
             purchased_at: newDate,
-            expires_at: addDaysYmd(newDate, days),
+            expires_at: prev.has_warranty ? addDaysYmd(newDate, days) : '',
         }));
     };
 
@@ -184,8 +197,9 @@ export default function AdminWarrantiesTab({
             customer_name: w.customer_name,
             customer_whatsapp: w.customer_whatsapp,
             account_info: w.account_info || '',
+            has_warranty: w.has_warranty !== false,
             purchased_at: String(w.purchased_at).slice(0, 10),
-            expires_at: String(w.expires_at).slice(0, 10),
+            expires_at: w.expires_at ? String(w.expires_at).slice(0, 10) : '',
             note: w.note || '',
         });
         form.clearErrors();
@@ -229,6 +243,9 @@ export default function AdminWarrantiesTab({
 
     const enrichedWarranties = useMemo(() => {
         return warranties.map((w) => {
+            if (w.has_warranty === false || !w.expires_at) {
+                return { ...w, daysLeft: null, status: 'none' };
+            }
             const daysLeft = diffDaysFromToday(w.expires_at);
             let status = 'active';
             if (daysLeft < 0) status = 'expired';
@@ -240,9 +257,10 @@ export default function AdminWarrantiesTab({
     const filteredWarranties = useMemo(() => {
         const q = search.trim().toLowerCase();
         return enrichedWarranties.filter((w) => {
-            if (statusFilter === 'active' && w.status === 'expired') return false;
+            if (statusFilter === 'active' && w.status !== 'active' && w.status !== 'soon') return false;
             if (statusFilter === 'soon' && w.status !== 'soon') return false;
             if (statusFilter === 'expired' && w.status !== 'expired') return false;
+            if (statusFilter === 'none' && w.status !== 'none') return false;
             if (statusFilter === 'claimed' && (w.claim_count || 0) === 0) return false;
             if (!q) return true;
             return (
@@ -256,22 +274,90 @@ export default function AdminWarrantiesTab({
         });
     }, [enrichedWarranties, search, statusFilter]);
 
+    const buildReceiptText = (w) => {
+        const accountLine = w.account_info ? `\n- Info Akun: ${w.account_info}` : '';
+        if (w.has_warranty === false) {
+            return `Halo kak ${w.customer_name}! Terima kasih sudah belanja di ${storeName}.\n\n*BUKTI PEMBELIAN RESMI*\n- Kode: ${w.warranty_code}\n- Produk: ${w.product_name}\n- Paket: ${w.variant_label}\n- Harga: ${formatRupiah(w.price)}${accountLine}\n- Tanggal Beli: ${formatDateId(w.purchased_at)}\n- Status Garansi: Tanpa Garansi (No Garansi)\n\nTerima kasih sudah berbelanja di ${storeName}!`;
+        }
+        return `Halo kak ${w.customer_name}! Terima kasih sudah belanja di ${storeName}.\n\n*BUKTI GARANSI RESMI*\n- Kode: ${w.warranty_code}\n- Produk: ${w.product_name}\n- Paket: ${w.variant_label}\n- Harga: ${formatRupiah(w.price)}${accountLine}\n- Tanggal Beli: ${formatDateId(w.purchased_at)}\n- Garansi Aktif s/d: ${formatDateId(w.expires_at)}\n\nSimpan struk & kode garansi di atas ya kak. Jika ada kendala selama masa aktif, langsung chat kami!`;
+    };
+
     const buildReceiptUrl = (w) => {
         const wa = normalizeWa(w.customer_whatsapp);
-        const accountLine = w.account_info ? `\n- Info Akun: ${w.account_info}` : '';
-        const msg = `Halo kak ${w.customer_name}! Terima kasih sudah belanja di ${storeName}.\n\n*BUKTI GARANSI RESMI*\n- Kode: ${w.warranty_code}\n- Produk: ${w.product_name}\n- Paket: ${w.variant_label}\n- Harga: ${formatRupiah(w.price)}${accountLine}\n- Tanggal Beli: ${formatDateId(w.purchased_at)}\n- Garansi Aktif s/d: ${formatDateId(w.expires_at)}\n\nSimpan kode garansi di atas ya kak. Jika ada kendala selama masa aktif, langsung chat kami!`;
-        return `https://wa.me/${wa}?text=${encodeURIComponent(msg)}`;
+        return `https://wa.me/${wa}?text=${encodeURIComponent(buildReceiptText(w))}`;
+    };
+
+    const handleOpenReceipt = async (w) => {
+        setGeneratingReceiptId(w.id);
+        setReceiptStatus('');
+        try {
+            const generated = await generateReceiptImage(w, storeName, siteUrl);
+            setReceiptModal({ warranty: w, ...generated });
+        } finally {
+            setGeneratingReceiptId(null);
+        }
+    };
+
+    const handleCopyAndOpenWa = async () => {
+        if (!receiptModal) return;
+        let copied = false;
+        try {
+            if (navigator.clipboard && window.ClipboardItem && receiptModal.blob) {
+                await navigator.clipboard.write([
+                    new window.ClipboardItem({ 'image/png': receiptModal.blob }),
+                ]);
+                copied = true;
+                setReceiptStatus('Gambar struk tersalin! Di chat WhatsApp tinggal tekan Ctrl+V / Paste.');
+            }
+        } catch {
+            copied = false;
+        }
+        if (!copied) {
+            setReceiptStatus('Browser tidak mendukung copy gambar otomatis. Gunakan Download PNG lalu lampirkan di WA.');
+        }
+        window.open(buildReceiptUrl(receiptModal.warranty), '_blank', 'noopener,noreferrer');
+    };
+
+    const handleNativeShare = async () => {
+        if (!receiptModal?.blob) return;
+        const file = new File([receiptModal.blob], receiptModal.filename, { type: 'image/png' });
+        if (navigator.canShare && navigator.canShare({ files: [file] })) {
+            try {
+                await navigator.share({
+                    title: `Struk Garansi ${receiptModal.warranty.warranty_code}`,
+                    text: buildReceiptText(receiptModal.warranty),
+                    files: [file],
+                });
+                return;
+            } catch {
+                // User cancelled share sheet
+                return;
+            }
+        }
+        setReceiptStatus('Share langsung hanya didukung di browser HP. Di PC pakai tombol "Salin Gambar & Buka WA".');
+    };
+
+    const handleDownloadReceipt = () => {
+        if (!receiptModal) return;
+        const link = document.createElement('a');
+        link.href = receiptModal.dataUrl;
+        link.download = receiptModal.filename;
+        link.click();
+        setReceiptStatus(`File ${receiptModal.filename} berhasil diunduh.`);
     };
 
     const buildFollowUpUrl = (w) => {
         const wa = normalizeWa(w.customer_whatsapp);
-        const timing =
-            w.daysLeft < 0
-                ? `sudah berakhir pada ${formatDateId(w.expires_at)}`
-                : w.daysLeft === 0
-                  ? 'berakhir hari ini'
-                  : `akan berakhir ${w.daysLeft} hari lagi (${formatDateId(w.expires_at)})`;
-        const msg = `Halo kak ${w.customer_name}! Sekadar mengingatkan paket *${w.product_name} (${w.variant_label})* dari ${storeName} ${timing}.\n\nKalau mau perpanjang biar tetap lancar tanpa putus, balas pesan ini ya kak!`;
+        const msg =
+            w.has_warranty === false
+                ? `Halo kak ${w.customer_name}! Terima kasih sudah pernah order *${w.product_name} (${w.variant_label})* di ${storeName}. Kalau mau order lagi atau butuh paket premium lain, kabari kami ya kak!`
+                : `Halo kak ${w.customer_name}! Sekadar mengingatkan paket *${w.product_name} (${w.variant_label})* dari ${storeName} ${
+                      w.daysLeft < 0
+                          ? `sudah berakhir pada ${formatDateId(w.expires_at)}`
+                          : w.daysLeft === 0
+                            ? 'berakhir hari ini'
+                            : `akan berakhir ${w.daysLeft} hari lagi (${formatDateId(w.expires_at)})`
+                  }.\n\nKalau mau perpanjang biar tetap lancar tanpa putus, balas pesan ini ya kak!`;
         return `https://wa.me/${wa}?text=${encodeURIComponent(msg)}`;
     };
 
@@ -375,6 +461,7 @@ export default function AdminWarrantiesTab({
                         { id: 'active', label: `Aktif (${warrantyStats.activeCount || 0})` },
                         { id: 'soon', label: `Segera Habis (${warrantyStats.expiringSoonCount || 0})` },
                         { id: 'expired', label: `Expired (${warrantyStats.expiredCount || 0})` },
+                        { id: 'none', label: `No Garansi (${warrantyStats.noWarrantyCount || 0})` },
                         { id: 'claimed', label: 'Pernah Klaim' },
                     ].map((st) => (
                         <button
@@ -411,23 +498,28 @@ export default function AdminWarrantiesTab({
                 <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
                     {filteredWarranties.map((w) => {
                         const statusMeta =
-                            w.status === 'expired'
+                            w.status === 'none'
                                 ? {
-                                      badge: `Expired · lewat ${Math.abs(w.daysLeft)} hr`,
-                                      cls: 'border-[#9E1C36] bg-[#FDE8EC] text-[#9E1C36]',
+                                      badge: 'No Garansi',
+                                      cls: 'border-ink/40 bg-blush/70 text-ink-muted',
                                   }
-                                : w.status === 'soon'
+                                : w.status === 'expired'
                                   ? {
-                                        badge:
-                                            w.daysLeft === 0
-                                                ? 'Habis Hari Ini'
-                                                : `Segera Habis · sisa ${w.daysLeft} hr`,
-                                        cls: 'border-[#664500] bg-[#FFF3CD] text-[#664500]',
+                                        badge: `Expired · lewat ${Math.abs(w.daysLeft)} hr`,
+                                        cls: 'border-[#9E1C36] bg-[#FDE8EC] text-[#9E1C36]',
                                     }
-                                  : {
-                                        badge: `Aktif · sisa ${w.daysLeft} hr`,
-                                        cls: 'border-[#165B33] bg-[#E6F6EC] text-[#165B33]',
-                                    };
+                                  : w.status === 'soon'
+                                    ? {
+                                          badge:
+                                              w.daysLeft === 0
+                                                  ? 'Habis Hari Ini'
+                                                  : `Segera Habis · sisa ${w.daysLeft} hr`,
+                                          cls: 'border-[#664500] bg-[#FFF3CD] text-[#664500]',
+                                      }
+                                    : {
+                                          badge: `Aktif · sisa ${w.daysLeft} hr`,
+                                          cls: 'border-[#165B33] bg-[#E6F6EC] text-[#165B33]',
+                                      };
 
                         return (
                             <article
@@ -470,9 +562,16 @@ export default function AdminWarrantiesTab({
                                             {w.product_name} · {w.variant_label}
                                         </p>
                                         <p className="mt-1 text-xs font-semibold text-ink-muted">
-                                            Beli: <strong className="text-ink">{formatDateId(w.purchased_at)}</strong>{' '}
-                                            &rarr; Garansi s/d:{' '}
-                                            <strong className="text-ink">{formatDateId(w.expires_at)}</strong>
+                                            Beli: <strong className="text-ink">{formatDateId(w.purchased_at)}</strong>
+                                            {w.has_warranty !== false && w.expires_at ? (
+                                                <>
+                                                    {' '}
+                                                    &rarr; Garansi s/d:{' '}
+                                                    <strong className="text-ink">{formatDateId(w.expires_at)}</strong>
+                                                </>
+                                            ) : (
+                                                <span> · Tanpa layanan garansi</span>
+                                            )}
                                         </p>
                                     </div>
 
@@ -520,15 +619,17 @@ export default function AdminWarrantiesTab({
                                 {/* Action Buttons */}
                                 <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t-2 border-dashed border-ink/15 pt-3.5">
                                     <div className="flex flex-wrap items-center gap-2">
-                                        <a
-                                            href={buildReceiptUrl(w)}
-                                            target="_blank"
-                                            rel="noopener noreferrer"
-                                            className="sticker-btn inline-flex min-h-[38px] items-center gap-1.5 rounded-[10px] bg-blush px-3 text-xs font-bold text-ink hover:bg-brand-pink"
+                                        <button
+                                            type="button"
+                                            disabled={generatingReceiptId === w.id}
+                                            onClick={() => handleOpenReceipt(w)}
+                                            className="sticker-btn inline-flex min-h-[38px] items-center gap-1.5 rounded-[10px] bg-blush px-3 text-xs font-bold text-ink hover:bg-brand-pink disabled:opacity-60"
                                         >
                                             <WhatsAppIcon className="h-3.5 w-3.5" />
-                                            <span>Struk WA</span>
-                                        </a>
+                                            <span>
+                                                {generatingReceiptId === w.id ? 'Membuat...' : 'Struk Gambar WA'}
+                                            </span>
+                                        </button>
 
                                         <a
                                             href={buildFollowUpUrl(w)}
@@ -543,13 +644,15 @@ export default function AdminWarrantiesTab({
                                             <span>Follow-up</span>
                                         </a>
 
-                                        <button
-                                            type="button"
-                                            onClick={() => openClaimModal(w)}
-                                            className="sticker-btn min-h-[38px] rounded-[10px] bg-surface px-3 text-xs font-bold text-ink hover:bg-blush"
-                                        >
-                                            Klaim / Ganti
-                                        </button>
+                                        {w.has_warranty !== false && (
+                                            <button
+                                                type="button"
+                                                onClick={() => openClaimModal(w)}
+                                                className="sticker-btn min-h-[38px] rounded-[10px] bg-surface px-3 text-xs font-bold text-ink hover:bg-blush"
+                                            >
+                                                Klaim / Ganti
+                                            </button>
+                                        )}
                                     </div>
 
                                     <div className="flex items-center gap-1.5">
@@ -650,7 +753,11 @@ export default function AdminWarrantiesTab({
                                         {selectedProductObj ? (
                                             selectedProductObj.variants.map((v) => (
                                                 <option key={v.id} value={v.id}>
-                                                    {v.label} ({v.duration_days || 30} hr) - {formatRupiah(v.price)}
+                                                    {v.label} (
+                                                    {v.has_warranty === false
+                                                        ? 'No Garansi'
+                                                        : `${v.duration_days || 30} hr`}
+                                                    ) - {formatRupiah(v.price)}
                                                 </option>
                                             ))
                                         ) : (
@@ -716,6 +823,41 @@ export default function AdminWarrantiesTab({
                                 </div>
                             </div>
 
+                            {/* Warranty Toggle */}
+                            <div className="flex items-center justify-between rounded-[14px] border-2 border-ink/25 bg-surface px-4 py-3">
+                                <div>
+                                    <p className="text-xs font-bold uppercase text-ink">
+                                        Status Garansi Transaksi
+                                    </p>
+                                    <p className="text-[11px] text-ink-muted">
+                                        {form.data.has_warranty
+                                            ? 'Tanggal berakhir garansi otomatis dihitung & struk bertanda BERGARANSI.'
+                                            : 'Transaksi dicatat sebagai No Garansi (tetap masuk rekap omzet).'}
+                                    </p>
+                                </div>
+                                <label className="inline-flex shrink-0 items-center gap-2 rounded-full border-2 border-ink bg-canvas px-3 py-1.5 text-xs font-bold text-ink">
+                                    <input
+                                        type="checkbox"
+                                        checked={form.data.has_warranty}
+                                        onChange={(e) => {
+                                            const checked = e.target.checked;
+                                            const variant = selectedProductObj?.variants?.find(
+                                                (v) => String(v.id) === String(form.data.product_variant_id),
+                                            );
+                                            form.setData((prev) => ({
+                                                ...prev,
+                                                has_warranty: checked,
+                                                expires_at: checked
+                                                    ? addDaysYmd(prev.purchased_at, variant?.duration_days || 30)
+                                                    : '',
+                                            }));
+                                        }}
+                                        className="h-4 w-4 accent-cta"
+                                    />
+                                    <span>{form.data.has_warranty ? 'Bergaransi' : 'No Garansi'}</span>
+                                </label>
+                            </div>
+
                             {/* Dates & Price */}
                             <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
                                 <div>
@@ -732,15 +874,21 @@ export default function AdminWarrantiesTab({
                                 </div>
                                 <div>
                                     <label className="block text-xs font-bold uppercase text-ink">
-                                        Garansi Berakhir *
+                                        {form.data.has_warranty ? 'Garansi Berakhir *' : 'Garansi'}
                                     </label>
-                                    <input
-                                        type="date"
-                                        required
-                                        value={form.data.expires_at}
-                                        onChange={(e) => form.setData('expires_at', e.target.value)}
-                                        className="mt-1 min-h-[42px] w-full rounded-[10px] border-2 border-ink bg-accent-gold/30 px-3 text-sm font-bold text-ink"
-                                    />
+                                    {form.data.has_warranty ? (
+                                        <input
+                                            type="date"
+                                            required
+                                            value={form.data.expires_at}
+                                            onChange={(e) => form.setData('expires_at', e.target.value)}
+                                            className="mt-1 min-h-[42px] w-full rounded-[10px] border-2 border-ink bg-accent-gold/30 px-3 text-sm font-bold text-ink"
+                                        />
+                                    ) : (
+                                        <div className="mt-1 flex min-h-[42px] items-center rounded-[10px] border-2 border-dashed border-ink/30 bg-blush/40 px-3 text-xs font-bold text-ink-muted">
+                                            Tanpa Garansi
+                                        </div>
+                                    )}
                                 </div>
                                 <div>
                                     <label className="block text-xs font-bold uppercase text-ink">
@@ -887,6 +1035,85 @@ export default function AdminWarrantiesTab({
                                 </button>
                             </div>
                         </form>
+                    </div>
+                </div>
+            )}
+
+            {/* ==================== RECEIPT IMAGE PREVIEW & SHARE MODAL ==================== */}
+            {receiptModal && (
+                <div
+                    role="dialog"
+                    aria-modal="true"
+                    aria-labelledby="receipt-modal-title"
+                    className="fixed inset-0 z-50 flex items-center justify-center bg-ink/60 p-3 backdrop-blur-[2px] sm:p-6"
+                >
+                    <div className="flex max-h-[94vh] w-full max-w-lg flex-col overflow-hidden rounded-[24px] border-2 border-ink bg-canvas shadow-[6px_6px_0_#4A1D2B]">
+                        <div className="flex items-center justify-between border-b-2 border-ink bg-surface px-5 py-4">
+                            <div>
+                                <h2 id="receipt-modal-title" className="font-display text-lg font-bold text-ink">
+                                    Struk Gambar Garansi HD
+                                </h2>
+                                <p className="text-xs text-ink-muted">
+                                    {receiptModal.warranty.warranty_code} · {receiptModal.warranty.customer_name}
+                                </p>
+                            </div>
+                            <button
+                                type="button"
+                                onClick={() => setReceiptModal(null)}
+                                aria-label="Tutup preview struk"
+                                className="sticker-btn inline-flex h-10 w-10 items-center justify-center rounded-[10px] bg-canvas text-ink"
+                            >
+                                <CloseIcon className="h-5 w-5" />
+                            </button>
+                        </div>
+
+                        <div className="overflow-y-auto p-4 sm:p-5">
+                            <div className="overflow-hidden rounded-[18px] border-2 border-ink bg-canvas">
+                                <img
+                                    src={receiptModal.dataUrl}
+                                    alt={`Struk garansi ${receiptModal.warranty.warranty_code}`}
+                                    className="h-auto w-full object-contain"
+                                />
+                            </div>
+
+                            {receiptStatus && (
+                                <div
+                                    role="status"
+                                    className="mt-3 flex items-start gap-2 rounded-[12px] border-2 border-[#165B33] bg-[#E6F6EC] px-3.5 py-2.5 text-xs font-bold text-[#165B33]"
+                                >
+                                    <CheckIcon className="mt-0.5 h-4 w-4 shrink-0" />
+                                    <span>{receiptStatus}</span>
+                                </div>
+                            )}
+                        </div>
+
+                        <div className="space-y-2 border-t-2 border-ink bg-surface px-5 py-4">
+                            <button
+                                type="button"
+                                onClick={handleCopyAndOpenWa}
+                                className="sticker-btn gold-shimmer inline-flex min-h-[46px] w-full items-center justify-center gap-2 rounded-[12px] bg-cta px-4 text-sm font-bold text-white hover:bg-cta-hover"
+                            >
+                                <WhatsAppIcon className="h-4 w-4" />
+                                <span>Salin Gambar &amp; Buka Chat WA</span>
+                            </button>
+
+                            <div className="grid grid-cols-2 gap-2">
+                                <button
+                                    type="button"
+                                    onClick={handleNativeShare}
+                                    className="sticker-btn inline-flex min-h-[42px] items-center justify-center rounded-[12px] bg-blush px-3 text-xs font-bold text-ink hover:bg-brand-pink"
+                                >
+                                    Share ke WA (HP)
+                                </button>
+                                <button
+                                    type="button"
+                                    onClick={handleDownloadReceipt}
+                                    className="sticker-btn inline-flex min-h-[42px] items-center justify-center rounded-[12px] bg-canvas px-3 text-xs font-bold text-ink hover:bg-blush"
+                                >
+                                    Download PNG
+                                </button>
+                            </div>
+                        </div>
                     </div>
                 </div>
             )}

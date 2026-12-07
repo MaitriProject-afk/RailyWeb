@@ -1,1 +1,0 @@
-import{Lt as e}from"./Icons-DmOjLNwD.js";function t(t){return e(t)&&`ownerSVGElement`in t}var n=e=>typeof e==`number`?e:parseFloat(e);export{t as n,n as t};

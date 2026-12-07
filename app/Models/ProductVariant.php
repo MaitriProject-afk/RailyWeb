@@ -12,6 +12,7 @@ class ProductVariant extends Model
         'label',
         'duration',
         'duration_days',
+        'has_warranty',
         'type',
         'price',
         'note',
@@ -23,6 +24,7 @@ class ProductVariant extends Model
         return [
             'price' => 'integer',
             'duration_days' => 'integer',
+            'has_warranty' => 'boolean',
         ];
     }
 

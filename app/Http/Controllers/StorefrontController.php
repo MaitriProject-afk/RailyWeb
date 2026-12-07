@@ -71,6 +71,8 @@ class StorefrontController extends Controller
                     'id' => (string) $v->id,
                     'label' => $v->label,
                     'duration' => $v->duration,
+                    'durationDays' => (int) ($v->duration_days ?? 30),
+                    'hasWarranty' => (bool) ($v->has_warranty ?? true),
                     'type' => $v->type,
                     'price' => (int) $v->price,
                     'note' => $v->note ?? '',
