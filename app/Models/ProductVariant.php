@@ -11,6 +11,7 @@ class ProductVariant extends Model
         'product_id',
         'label',
         'duration',
+        'duration_days',
         'type',
         'price',
         'note',
@@ -21,6 +22,7 @@ class ProductVariant extends Model
     {
         return [
             'price' => 'integer',
+            'duration_days' => 'integer',
         ];
     }
 

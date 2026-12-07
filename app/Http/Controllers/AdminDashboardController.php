@@ -6,6 +6,7 @@ use App\Models\Category;
 use App\Models\Order;
 use App\Models\Product;
 use App\Models\StoreSetting;
+use App\Models\Warranty;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\File;
@@ -34,6 +35,31 @@ class AdminDashboardController extends Controller
             ->limit(50)
             ->get();
 
+        $warranties = Warranty::query()
+            ->orderByDesc('purchased_at')
+            ->orderByDesc('id')
+            ->limit(300)
+            ->get();
+
+        $today = now()->startOfDay();
+        $soonCutoff = now()->addDays(5)->endOfDay();
+
+        $warrantyStats = [
+            'activeCount' => Warranty::whereDate('expires_at', '>=', $today->toDateString())->count(),
+            'expiringSoonCount' => Warranty::whereDate('expires_at', '>=', $today->toDateString())
+                ->whereDate('expires_at', '<=', $soonCutoff->toDateString())
+                ->count(),
+            'expiredCount' => Warranty::whereDate('expires_at', '<', $today->toDateString())->count(),
+            'todayRevenue' => (int) Warranty::whereDate('purchased_at', $today->toDateString())->sum('price'),
+            'todayCount' => Warranty::whereDate('purchased_at', $today->toDateString())->count(),
+            'monthRevenue' => (int) Warranty::whereYear('purchased_at', $today->year)
+                ->whereMonth('purchased_at', $today->month)
+                ->sum('price'),
+            'monthCount' => Warranty::whereYear('purchased_at', $today->year)
+                ->whereMonth('purchased_at', $today->month)
+                ->count(),
+        ];
+
         $logoDir = public_path('images/logos');
         $availableLogos = [];
         if (File::isDirectory($logoDir)) {
@@ -47,6 +73,8 @@ class AdminDashboardController extends Controller
             'categories' => $categories,
             'products' => $products,
             'orders' => $orders,
+            'warranties' => $warranties,
+            'warrantyStats' => $warrantyStats,
             'settings' => StoreSetting::allAsMap(),
             'availableLogos' => $availableLogos,
         ])->withViewData([
@@ -92,6 +120,7 @@ class AdminDashboardController extends Controller
             $product->variants()->create([
                 'label' => $variant['label'],
                 'duration' => $variant['duration'],
+                'duration_days' => (int) ($variant['duration_days'] ?? $this->inferDurationDays($variant['duration'])),
                 'type' => $variant['type'],
                 'price' => (int) $variant['price'],
                 'note' => $variant['note'] ?? '',
@@ -128,6 +157,7 @@ class AdminDashboardController extends Controller
             $product->variants()->create([
                 'label' => $variant['label'],
                 'duration' => $variant['duration'],
+                'duration_days' => (int) ($variant['duration_days'] ?? $this->inferDurationDays($variant['duration'])),
                 'type' => $variant['type'],
                 'price' => (int) $variant['price'],
                 'note' => $variant['note'] ?? '',
@@ -229,6 +259,102 @@ class AdminDashboardController extends Controller
         return back()->with('success', "Status pesanan {$order->order_code} diperbarui menjadi {$validated['status']}.");
     }
 
+    public function storeWarranty(Request $request): RedirectResponse
+    {
+        $data = $this->validateWarranty($request);
+
+        do {
+            $code = 'GRN-'.now()->format('ymd').'-'.strtoupper(Str::random(4));
+        } while (Warranty::where('warranty_code', $code)->exists());
+
+        Warranty::create(array_merge($data, [
+            'warranty_code' => $code,
+            'claim_count' => 0,
+            'claim_history' => [],
+        ]));
+
+        return back()->with('success', "Garansi {$code} untuk {$data['customer_name']} berhasil dicatat.");
+    }
+
+    public function updateWarranty(Request $request, Warranty $warranty): RedirectResponse
+    {
+        $data = $this->validateWarranty($request);
+        $warranty->update($data);
+
+        return back()->with('success', "Data garansi {$warranty->warranty_code} berhasil diperbarui.");
+    }
+
+    public function claimWarranty(Request $request, Warranty $warranty): RedirectResponse
+    {
+        $validated = $request->validate([
+            'new_account_info' => ['nullable', 'string', 'max:500'],
+            'claim_note' => ['required', 'string', 'max:400'],
+        ]);
+
+        $history = $warranty->claim_history ?? [];
+        $history[] = [
+            'claimed_at' => now()->format('Y-m-d H:i'),
+            'previous_account_info' => $warranty->account_info,
+            'new_account_info' => $validated['new_account_info'] ?: $warranty->account_info,
+            'note' => $validated['claim_note'],
+        ];
+
+        $warranty->update([
+            'claim_count' => $warranty->claim_count + 1,
+            'claim_history' => $history,
+            'account_info' => filled($validated['new_account_info'])
+                ? $validated['new_account_info']
+                : $warranty->account_info,
+        ]);
+
+        return back()->with('success', "Klaim garansi {$warranty->warranty_code} berhasil dicatat (masa berlaku tetap s/d {$warranty->expires_at->format('d M Y')}).");
+    }
+
+    public function destroyWarranty(Warranty $warranty): RedirectResponse
+    {
+        $code = $warranty->warranty_code;
+        $warranty->delete();
+
+        return back()->with('success', "Catatan garansi {$code} berhasil dihapus.");
+    }
+
+    private function validateWarranty(Request $request): array
+    {
+        return $request->validate([
+            'product_id' => ['nullable', 'integer', 'exists:products,id'],
+            'product_variant_id' => ['nullable', 'integer', 'exists:product_variants,id'],
+            'product_name' => ['required', 'string', 'max:140'],
+            'variant_label' => ['required', 'string', 'max:100'],
+            'variant_type' => ['nullable', 'string', 'max:80'],
+            'price' => ['required', 'integer', 'min:0'],
+            'customer_name' => ['required', 'string', 'max:120'],
+            'customer_whatsapp' => ['required', 'string', 'max:35'],
+            'account_info' => ['nullable', 'string', 'max:500'],
+            'purchased_at' => ['required', 'date'],
+            'expires_at' => ['required', 'date', 'after_or_equal:purchased_at'],
+            'note' => ['nullable', 'string', 'max:500'],
+        ]);
+    }
+
+    private function inferDurationDays(string $duration): int
+    {
+        $text = strtolower($duration);
+        if (preg_match('/(\d+)\s*tahun/', $text, $m)) {
+            return (int) $m[1] * 365;
+        }
+        if (preg_match('/(\d+)\s*bulan/', $text, $m)) {
+            return (int) $m[1] * 30;
+        }
+        if (preg_match('/(\d+)\s*minggu/', $text, $m)) {
+            return (int) $m[1] * 7;
+        }
+        if (preg_match('/(\d+)\s*hari/', $text, $m)) {
+            return (int) $m[1];
+        }
+
+        return 30;
+    }
+
     private function validateProduct(Request $request): array
     {
         return $request->validate([
@@ -251,6 +377,7 @@ class AdminDashboardController extends Controller
             'variants' => ['required', 'array', 'min:1'],
             'variants.*.label' => ['required', 'string', 'max:80'],
             'variants.*.duration' => ['required', 'string', 'max:50'],
+            'variants.*.duration_days' => ['nullable', 'integer', 'min:1', 'max:3650'],
             'variants.*.type' => ['required', 'string', 'max:60'],
             'variants.*.price' => ['required', 'integer', 'min:0'],
             'variants.*.note' => ['nullable', 'string', 'max:180'],

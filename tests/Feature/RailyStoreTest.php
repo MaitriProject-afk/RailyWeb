@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\Product;
 use App\Models\StoreSetting;
 use App\Models\User;
+use App\Models\Warranty;
 use Database\Seeders\RailyStoreSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -114,5 +115,44 @@ class RailyStoreTest extends TestCase
             'total_amount' => $variant->price * 2,
             'status' => 'pending',
         ]);
+    }
+
+    public function test_admin_can_record_and_claim_warranty(): void
+    {
+        $admin = User::where('email', 'railystore02@gmail.com')->firstOrFail();
+        $product = Product::with('variants')->firstOrFail();
+        $variant = $product->variants->firstOrFail();
+
+        $this->actingAs($admin)
+            ->post('/admin/warranties', [
+                'product_id' => $product->id,
+                'product_variant_id' => $variant->id,
+                'product_name' => $product->name,
+                'variant_label' => $variant->label,
+                'variant_type' => $variant->type,
+                'price' => $variant->price,
+                'customer_name' => 'Rina Sari',
+                'customer_whatsapp' => '081234567890',
+                'account_info' => 'akun01@raily.id | PIN 1234',
+                'purchased_at' => '2026-12-07',
+                'expires_at' => '2027-01-06',
+                'note' => 'Bayar QRIS',
+            ])
+            ->assertRedirect();
+
+        $warranty = Warranty::where('customer_name', 'Rina Sari')->firstOrFail();
+        $this->assertStringStartsWith('GRN-', $warranty->warranty_code);
+
+        $this->actingAs($admin)
+            ->post("/admin/warranties/{$warranty->id}/claim", [
+                'new_account_info' => 'akun02@raily.id | PIN 5678',
+                'claim_note' => 'Kena hold, diganti akun baru',
+            ])
+            ->assertRedirect();
+
+        $warranty->refresh();
+        $this->assertSame(1, $warranty->claim_count);
+        $this->assertSame('akun02@raily.id | PIN 5678', $warranty->account_info);
+        $this->assertSame('2027-01-06', $warranty->expires_at->format('Y-m-d'));
     }
 }

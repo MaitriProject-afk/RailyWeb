@@ -32,5 +32,10 @@ Route::prefix('admin')->name('admin.')->group(function () {
         Route::post('/settings', [AdminDashboardController::class, 'updateSettings'])->name('settings.update');
 
         Route::patch('/orders/{order}/status', [AdminDashboardController::class, 'updateOrderStatus'])->name('orders.status');
+
+        Route::post('/warranties', [AdminDashboardController::class, 'storeWarranty'])->name('warranties.store');
+        Route::post('/warranties/{warranty}', [AdminDashboardController::class, 'updateWarranty'])->name('warranties.update');
+        Route::post('/warranties/{warranty}/claim', [AdminDashboardController::class, 'claimWarranty'])->name('warranties.claim');
+        Route::delete('/warranties/{warranty}', [AdminDashboardController::class, 'destroyWarranty'])->name('warranties.destroy');
     });
 });

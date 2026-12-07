@@ -1,6 +1,7 @@
 import { Head, router, useForm, usePage } from '@inertiajs/react';
 import { AnimatePresence, motion } from 'motion/react';
 import { useMemo, useState } from 'react';
+import AdminWarrantiesTab from '../../components/AdminWarrantiesTab';
 import {
     CheckIcon,
     CloseIcon,
@@ -16,6 +17,7 @@ import { formatRupiah } from '../../data/catalog';
 const EMPTY_VARIANT = {
     label: '1 Bulan (Sharing)',
     duration: '1 Bulan',
+    duration_days: 30,
     type: 'Sharing',
     price: 20000,
     note: '',
@@ -24,11 +26,14 @@ const EMPTY_VARIANT = {
 export default function AdminDashboard({
     categories,
     products,
+    warranties = [],
+    warrantyStats = {},
     settings,
     availableLogos,
 }) {
     const { flash } = usePage().props;
-    const [activeTab, setActiveTab] = useState('products'); // products | categories | settings
+    const [activeTab, setActiveTab] = useState('products'); // products | warranties | categories | settings
+    const [warrantyModalTrigger, setWarrantyModalTrigger] = useState(0);
     const [productSearch, setProductSearch] = useState('');
     const [statusFilter, setStatusFilter] = useState('all'); // all | ready | out | featured
     const [categoryFilter, setCategoryFilter] = useState('all');
@@ -114,6 +119,7 @@ export default function AdminDashboard({
                     ? product.variants.map((v) => ({
                           label: v.label,
                           duration: v.duration,
+                          duration_days: v.duration_days || 30,
                           type: v.type,
                           price: v.price,
                           note: v.note || '',
@@ -212,8 +218,14 @@ export default function AdminDashboard({
 
     const navItems = [
         { id: 'products', label: 'Produk & Stok', count: products.length, icon: GridIcon },
+        {
+            id: 'warranties',
+            label: 'Garansi & Penjualan',
+            count: warrantyStats.activeCount || 0,
+            icon: ShieldCheckIcon,
+        },
         { id: 'categories', label: 'Kategori', count: categories.length, icon: CrownIcon },
-        { id: 'settings', label: 'WhatsApp & SEO', count: null, icon: ShieldCheckIcon },
+        { id: 'settings', label: 'WhatsApp & SEO', count: null, icon: WhatsAppIcon },
     ];
 
     return (
@@ -392,16 +404,20 @@ export default function AdminDashboard({
                                 <h1 className="font-display mt-2 text-2xl font-bold tracking-tight text-ink sm:text-3xl">
                                     {activeTab === 'products'
                                         ? 'Kelola Produk & Stok'
-                                        : activeTab === 'categories'
-                                          ? 'Kategori Layanan'
-                                          : 'Pengaturan WhatsApp & SEO'}
+                                        : activeTab === 'warranties'
+                                          ? 'Pencatatan Garansi & Penjualan'
+                                          : activeTab === 'categories'
+                                            ? 'Kategori Layanan'
+                                            : 'Pengaturan WhatsApp & SEO'}
                                 </h1>
                                 <p className="mt-1 text-sm text-ink-muted">
                                     {activeTab === 'products'
                                         ? 'Atur daftar aplikasi premium, pilihan durasi harga, dan status stok secara instan.'
-                                        : activeTab === 'categories'
-                                          ? 'Kelompokkan layanan agar pembeli mudah mencari produk di Android maupun PC.'
-                                          : 'Ubah nomor WhatsApp order dan pratinjau tampilan toko di hasil pencarian Google.'}
+                                        : activeTab === 'warranties'
+                                          ? 'Catat order WhatsApp manual, pantau sisa hari garansi, kirim struk & follow-up perpanjangan.'
+                                          : activeTab === 'categories'
+                                            ? 'Kelompokkan layanan agar pembeli mudah mencari produk di Android maupun PC.'
+                                            : 'Ubah nomor WhatsApp order dan pratinjau tampilan toko di hasil pencarian Google.'}
                                 </p>
                             </div>
 
@@ -412,6 +428,16 @@ export default function AdminDashboard({
                                     className="sticker-btn gold-shimmer inline-flex min-h-[46px] shrink-0 items-center justify-center rounded-[12px] bg-cta px-5 text-sm font-bold text-white hover:bg-cta-hover"
                                 >
                                     + Tambah Produk
+                                </button>
+                            )}
+
+                            {activeTab === 'warranties' && (
+                                <button
+                                    type="button"
+                                    onClick={() => setWarrantyModalTrigger((n) => n + 1)}
+                                    className="sticker-btn gold-shimmer inline-flex min-h-[46px] shrink-0 items-center justify-center rounded-[12px] bg-cta px-5 text-sm font-bold text-white hover:bg-cta-hover"
+                                >
+                                    + Catat Pembelian
                                 </button>
                             )}
                         </div>
@@ -746,6 +772,17 @@ export default function AdminDashboard({
                                     </div>
                                 )}
                             </div>
+                        )}
+
+                        {/* ==================== TAB: WARRANTIES & SALES ==================== */}
+                        {activeTab === 'warranties' && (
+                            <AdminWarrantiesTab
+                                warranties={warranties}
+                                warrantyStats={warrantyStats}
+                                products={products}
+                                storeName={settings.store_name || 'Raily Store'}
+                                openTrigger={warrantyModalTrigger}
+                            />
                         )}
 
                         {/* ==================== TAB 2: CATEGORIES ==================== */}
@@ -1386,12 +1423,24 @@ export default function AdminDashboard({
                                             <input
                                                 type="text"
                                                 required
-                                                placeholder="Durasi"
+                                                placeholder="Durasi (1 Bulan)"
                                                 value={variant.duration}
                                                 onChange={(e) =>
                                                     updateVariantField(idx, 'duration', e.target.value)
                                                 }
                                                 className="rounded-lg border border-ink bg-surface px-2.5 py-1.5 text-xs sm:col-span-2"
+                                            />
+                                            <input
+                                                type="number"
+                                                required
+                                                min="1"
+                                                title="Durasi garansi dalam hari (contoh: 30, 60, 90, 365)"
+                                                placeholder="Hari (30)"
+                                                value={variant.duration_days ?? 30}
+                                                onChange={(e) =>
+                                                    updateVariantField(idx, 'duration_days', Number(e.target.value))
+                                                }
+                                                className="rounded-lg border border-ink bg-accent-gold/25 px-2 py-1.5 text-xs font-bold tabular-nums sm:col-span-1"
                                             />
                                             <input
                                                 type="text"
@@ -1414,10 +1463,10 @@ export default function AdminDashboard({
                                             />
                                             <input
                                                 type="text"
-                                                placeholder="Catatan singkat"
+                                                placeholder="Catatan"
                                                 value={variant.note}
                                                 onChange={(e) => updateVariantField(idx, 'note', e.target.value)}
-                                                className="rounded-lg border border-ink bg-surface px-2.5 py-1.5 text-xs sm:col-span-2"
+                                                className="rounded-lg border border-ink bg-surface px-2.5 py-1.5 text-xs sm:col-span-1"
                                             />
                                             <button
                                                 type="button"
