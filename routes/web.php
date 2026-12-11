@@ -30,6 +30,7 @@ Route::prefix('admin')->name('admin.')->group(function () {
         Route::delete('/categories/{category}', [AdminDashboardController::class, 'destroyCategory'])->name('categories.destroy');
 
         Route::post('/settings', [AdminDashboardController::class, 'updateSettings'])->name('settings.update');
+        Route::post('/promo-popup', [AdminDashboardController::class, 'updatePromoPopup'])->name('promo-popup.update');
 
         Route::patch('/orders/{order}/status', [AdminDashboardController::class, 'updateOrderStatus'])->name('orders.status');
 

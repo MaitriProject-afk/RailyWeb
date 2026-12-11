@@ -265,6 +265,55 @@ class AdminDashboardController extends Controller
         return back()->with('success', 'Pengaturan toko, nomor WhatsApp, dan SEO berhasil disimpan.');
     }
 
+    public function updatePromoPopup(Request $request): RedirectResponse
+    {
+        $validated = $request->validate([
+            'popup_enabled' => ['boolean'],
+            'popup_mode' => ['required', 'in:image_and_text,image_only,text_only'],
+            'popup_badge' => ['nullable', 'string', 'max:60'],
+            'popup_title' => ['nullable', 'string', 'max:140'],
+            'popup_body' => ['nullable', 'string', 'max:1500'],
+            'popup_cta_text' => ['nullable', 'string', 'max:80'],
+            'popup_cta_url' => ['nullable', 'string', 'max:300'],
+            'popup_frequency' => ['required', 'in:session,daily,always'],
+            'popup_remove_image' => ['boolean'],
+            'popup_image_file' => ['nullable', 'file', 'mimes:png,jpg,jpeg,webp,gif', 'max:3072'],
+        ]);
+
+        $current = StoreSetting::allAsMap();
+        $imagePath = $current['popup_image'] ?? '';
+
+        if ($request->boolean('popup_remove_image')) {
+            $imagePath = '';
+        }
+
+        if ($request->hasFile('popup_image_file')) {
+            $file = $request->file('popup_image_file');
+            $dir = public_path('images/promo');
+            if (! File::isDirectory($dir)) {
+                File::makeDirectory($dir, 0755, true);
+            }
+            $filename = 'promo-'.time().'-'.Str::random(4).'.'.$file->getClientOriginalExtension();
+            $file->move($dir, $filename);
+            $imagePath = '/images/promo/'.$filename;
+        }
+
+        StoreSetting::setMany([
+            'popup_enabled' => $request->boolean('popup_enabled') ? '1' : '0',
+            'popup_mode' => $validated['popup_mode'],
+            'popup_badge' => $validated['popup_badge'] ?? '',
+            'popup_title' => $validated['popup_title'] ?? '',
+            'popup_body' => $validated['popup_body'] ?? '',
+            'popup_image' => $imagePath,
+            'popup_cta_text' => $validated['popup_cta_text'] ?? '',
+            'popup_cta_url' => $validated['popup_cta_url'] ?? '',
+            'popup_frequency' => $validated['popup_frequency'],
+            'popup_version' => (string) time(),
+        ]);
+
+        return back()->with('success', 'Pengaturan Pop-up Promo berhasil disimpan!');
+    }
+
     public function updateOrderStatus(Request $request, Order $order): RedirectResponse
     {
         $validated = $request->validate([

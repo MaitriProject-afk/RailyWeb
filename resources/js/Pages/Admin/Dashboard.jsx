@@ -1,6 +1,7 @@
 import { Head, router, useForm, usePage } from '@inertiajs/react';
 import { AnimatePresence, motion } from 'motion/react';
 import { useMemo, useState } from 'react';
+import AdminPromoPopupTab from '../../components/AdminPromoPopupTab';
 import AdminWarrantiesTab from '../../components/AdminWarrantiesTab';
 import {
     CheckIcon,
@@ -226,7 +227,13 @@ export default function AdminDashboard({
             count: warrantyStats.activeCount || 0,
             icon: ShieldCheckIcon,
         },
-        { id: 'categories', label: 'Kategori', count: categories.length, icon: CrownIcon },
+        {
+            id: 'popup',
+            label: 'Pop-up Promo',
+            count: settings.popup_enabled === '1' ? 'ON' : null,
+            icon: CrownIcon,
+        },
+        { id: 'categories', label: 'Kategori', count: categories.length, icon: GridIcon },
         { id: 'settings', label: 'WhatsApp & SEO', count: null, icon: WhatsAppIcon },
     ];
 
@@ -408,18 +415,22 @@ export default function AdminDashboard({
                                         ? 'Kelola Produk & Stok'
                                         : activeTab === 'warranties'
                                           ? 'Pencatatan Garansi & Penjualan'
-                                          : activeTab === 'categories'
-                                            ? 'Kategori Layanan'
-                                            : 'Pengaturan WhatsApp & SEO'}
+                                          : activeTab === 'popup'
+                                            ? 'Pop-up Promo & Flash Sale'
+                                            : activeTab === 'categories'
+                                              ? 'Kategori Layanan'
+                                              : 'Pengaturan WhatsApp & SEO'}
                                 </h1>
                                 <p className="mt-1 text-sm text-ink-muted">
                                     {activeTab === 'products'
                                         ? 'Atur daftar aplikasi premium, pilihan durasi harga, dan status stok secara instan.'
                                         : activeTab === 'warranties'
                                           ? 'Catat order WhatsApp manual, pantau sisa hari garansi, kirim struk & follow-up perpanjangan.'
-                                          : activeTab === 'categories'
-                                            ? 'Kelompokkan layanan agar pembeli mudah mencari produk di Android maupun PC.'
-                                            : 'Ubah nomor WhatsApp order dan pratinjau tampilan toko di hasil pencarian Google.'}
+                                          : activeTab === 'popup'
+                                            ? 'Buat notifikasi pop-up custom (gambar + teks, gambar saja, atau teks saja) saat pengunjung membuka toko.'
+                                            : activeTab === 'categories'
+                                              ? 'Kelompokkan layanan agar pembeli mudah mencari produk di Android maupun PC.'
+                                              : 'Ubah nomor WhatsApp order dan pratinjau tampilan toko di hasil pencarian Google.'}
                                 </p>
                             </div>
 
@@ -792,6 +803,9 @@ export default function AdminDashboard({
                                 openTrigger={warrantyModalTrigger}
                             />
                         )}
+
+                        {/* ==================== TAB: PROMO POPUP ==================== */}
+                        {activeTab === 'popup' && <AdminPromoPopupTab settings={settings} />}
 
                         {/* ==================== TAB 2: CATEGORIES ==================== */}
                         {activeTab === 'categories' && (

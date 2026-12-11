@@ -187,4 +187,27 @@ class RailyStoreTest extends TestCase
 
         $this->assertSame(0, $record->fresh()->claim_count);
     }
+
+    public function test_admin_can_configure_promo_popup(): void
+    {
+        $admin = User::where('email', 'railystore02@gmail.com')->firstOrFail();
+
+        $this->actingAs($admin)
+            ->post('/admin/promo-popup', [
+                'popup_enabled' => true,
+                'popup_mode' => 'text_only',
+                'popup_badge' => 'FLASH SALE',
+                'popup_title' => 'Diskon Akhir Pekan!',
+                'popup_body' => 'Netflix 1 Bulan cuma Rp 15.000',
+                'popup_cta_text' => 'Lihat Promo',
+                'popup_cta_url' => '#katalog',
+                'popup_frequency' => 'session',
+            ])
+            ->assertRedirect();
+
+        $settings = StoreSetting::allAsMap();
+        $this->assertSame('1', $settings['popup_enabled']);
+        $this->assertSame('text_only', $settings['popup_mode']);
+        $this->assertSame('Diskon Akhir Pekan!', $settings['popup_title']);
+    }
 }

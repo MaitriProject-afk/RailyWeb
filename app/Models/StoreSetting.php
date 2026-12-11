@@ -19,6 +19,16 @@ class StoreSetting extends Model
             'site_url' => 'https://railystore.web.id',
             'seo_title' => 'Raily Store - Pusat Akun Premium Murah',
             'seo_description' => 'Raily Store (railystore.web.id) adalah pusat akun premium murah, cepat, dan bergaransi: Netflix 4K, Spotify, Disney+, YouTube Premium, Canva Pro, CapCut, dan ChatGPT Plus.',
+            'popup_enabled' => '0',
+            'popup_mode' => 'image_and_text',
+            'popup_badge' => 'FLASH SALE',
+            'popup_title' => 'Promo Spesial Raily Store!',
+            'popup_body' => '',
+            'popup_image' => '',
+            'popup_cta_text' => 'Lihat Katalog Promo',
+            'popup_cta_url' => '#katalog',
+            'popup_frequency' => 'session',
+            'popup_version' => '1',
         ];
     }
 

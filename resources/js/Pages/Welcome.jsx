@@ -9,6 +9,7 @@ import HeroSection from '../components/HeroSection';
 import Navbar from '../components/Navbar';
 import OrderGuideSection from '../components/OrderGuideSection';
 import ProductDetailModal from '../components/ProductDetailModal';
+import PromoPopup from '../components/PromoPopup';
 
 export default function Welcome({ categories, products, storeSettings, initialProductSlug }) {
     const [searchQuery, setSearchQuery] = useState('');
@@ -159,6 +160,11 @@ export default function Welcome({ categories, products, storeSettings, initialPr
                 onUpdateQty={handleUpdateQty}
                 onRemoveItem={handleRemoveItem}
                 onClearCart={handleClearCart}
+            />
+
+            <PromoPopup
+                storeSettings={storeSettings}
+                suppress={Boolean(initialProductSlug)}
             />
 
             {/* Tactile Toast Notification */}
